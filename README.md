@@ -1,6 +1,51 @@
-# Захист курсової · Graph SOC
+# Graph SOC · аналіз подій безпеки у Neo4j
 
-## Запуск на цьому Mac
+Курсова робота Володимира Бенюка, ФеП-21. Гілка `main`, робоча тека — корінь репозиторію. Дані синтетичні.
+
+![Огляд 49 784 подій та черга перевірки](docs/overview.png)
+
+## Перший запуск із копії репозиторію
+
+Потрібні Python 3.11+, Docker і вільні порти 17687 та 8001. Виконуйте команди в Bash у корені проєкту. Для демонстрації створіть окрему БД. Введіть новий локальний пароль довжиною щонайменше 12 символів. Залиште цей термінал відкритим.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install neo4j reportlab
+read -rs -p "Neo4j password: " NEO4J_PASSWORD
+echo
+export NEO4J_PASSWORD NEO4J_USER=neo4j NEO4J_URI=bolt://127.0.0.1:17687 PORT=8001
+docker run -d --name graph-soc-study -p 127.0.0.1:17687:7687 -v graph_soc_study:/data -e "NEO4J_AUTH=neo4j/$NEO4J_PASSWORD" -e 'NEO4J_PLUGINS=["graph-data-science"]' neo4j:5-community
+docker logs -f graph-soc-study
+```
+
+Після повідомлення Started натисніть Ctrl+C для виходу з перегляду журналу. Далі виконайте
+
+```bash
+python load_full.py 40000 --empty-only
+python app.py
+```
+
+Відкрийте [панель](http://localhost:8001/). Контрольні значення для навчальної доби — 100 хостів, 49 784 події та 14 знахідок за початкових порогів. Для повторного запуску відновіть середовище й змінні у тому ж терміналі, за потреби виконайте `docker start graph-soc-study`, потім `python app.py`. Повторний імпорт не потрібен. Експорт PDF у research/report.py використовує системний Arial із macOS. Запускати лише в довіреній мережі.
+
+## Модулі та API
+
+| Компонент | Дія | Результат |
+|---|---|---|
+| load_full.py | Генерація та імпорт | Вузли й події в Neo4j |
+| app.py і soc.py | GET /api/snapshot | roles, auth, flows, procs, ms, queries |
+| soc.html | detect() | Збіги правил за поточних порогів |
+| soc.py | GET /api/centrality | Посередництво хостів за CONNECTS |
+| app.py | GET /api/rules | Опис класичних правил |
+| research/benchmark.py | Окремий тест SQL та Cypher | [Протокол](research/compact.json) |
+| research/simulation.py | Навчальний епізод у пам’яті | Послідовність подій для двох екранів |
+
+Для перевірки відкрийте знахідку u9 на c23. Зіставте час входу, запуску процесу та шести потоків. Журнал не визначає процес, що передав дані.
+
+## Запуск на підготовленому Mac виконавця
+
+Цей спосіб передбачає попередньо налаштований контейнер та локальні залежності поза репозиторієм.
+
 
 У Finder двічі натисніть **Graph SOC.app**. Застосунок запускає Docker Desktop за потреби, вмикає контейнер neo4j_main, чекає на відповідь Neo4j і відкриває панель у браузері. Залиште на запуск до кількох хвилин. Не закривайте застосунок під час демонстрації.
 
@@ -73,19 +118,3 @@ python3 research/benchmark.py --compact
 ## Встановлення в новому середовищі
 
 Для формування PDF на macOS використовуються системний шрифт Arial і пакет ReportLab. На цьому Mac він уже встановлений у .runtime. Для нового встановлення виконайте `python3 -m pip install --target .runtime reportlab`.
-
-
-# Графовий SOC на Neo4j — комплект
-
-## 1. Запустити Neo4j (з GDS)
-docker run -d --name neo4j -p 7474:7474 -p 7687:7687 -v neo4j_data:/data \
-  -e NEO4J_AUTH=neo4j/password123 -e NEO4J_PLUGINS='["graph-data-science"]' \
-  -e NEO4J_server_memory_heap_max__size=1G -e NEO4J_server_memory_pagecache_size=1G neo4j:5-community
-
-## 2. Заповнити (Python)
-pip3 install neo4j
-python3 load_full.py 40000 --empty-only
-
-## 3. Запустити панель
-python3 app.py      ->   http://localhost:8000
-(змінні середовища: NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, PORT)
