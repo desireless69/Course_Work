@@ -105,10 +105,14 @@ def control(action, view, snapshot):
         if action == 'start' and not active:
             ip = address()
             files = {'':(root/'soc.html').read_bytes()}
-            for name in ('lab.js','results.js','phone.js','demo.js'):
+            from research.protocols import results_script
+            files['results.js'] = results_script().encode()
+            for name in ('lab.js','phone.js','demo.js'):
                 files[name] = (root/'research'/name).read_bytes()
             for name in ('compact','indexed','measurements'):
-                files['api/'+name] = (root/'research'/(name+'.json')).read_bytes()
+                path = root/'research'/(name+'.json')
+                if path.is_file():
+                    files['api/'+name] = path.read_bytes()
             payload = snapshot()
             snap = payload['snapshot']
             people = (list(snap['roles']),sorted({r[3] for r in snap['auth'] if r[3]}))

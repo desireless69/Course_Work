@@ -256,7 +256,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(FilePath(__file__).with_name("soc.html").read_text(encoding="utf-8"), ctype="text/html")
             if u.path == "/classic": return self.send(PAGE, ctype="text/html")
             research = FilePath(__file__).with_name("research")
-            if u.path in ("/lab.js", "/results.js", "/demo.js"):
+            if u.path == "/results.js":
+                from research.protocols import results_script
+                return self.send(results_script(), ctype="text/javascript")
+            if u.path in ("/lab.js", "/demo.js"):
                 return self.send((research / u.path[1:]).read_text(), ctype="text/javascript")
             if u.path in ("/api/compact", "/api/indexed", "/api/measurements"):
                 return self.send((research / (u.path[5:]+".json")).read_text())

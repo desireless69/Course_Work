@@ -29,12 +29,16 @@ function quality(){
 }
 async function results(){
  main.innerHTML=box('Neo4j і PostgreSQL','<select id="dataset"><option value="compact">Відбір входів перед пошуком</option><option value="indexed">Індекс і переходи до 100 тис.</option><option value="measurements">Автоматичний план до 100 тис.</option></select><div id="bench"></div>')
- const node=$('#bench')
+ const node=$('#bench'), select=$('#dataset')
+ let version=0
  async function show(){
-  const run=$('#dataset').value
+  const run=select.value, request=++version
+  node.textContent='Завантажую вимірювання…'
   try{
-   const d=await api(run)
-   if(tab!==13||run!==$('#dataset').value)return
+   const cached=typeof savedProtocols==='undefined'?null:savedProtocols[run]
+   const d=cached?JSON.parse(cached):await api(run)
+   if(!node.isConnected||request!==version)return
+   if(!Array.isArray(d?.runs)||!d.runs.length)throw Error('У протоколі немає рядків')
    const kinds={fails:'Відмови',2:'2 переходи',3:'3 переходи',4:'4 переходи'}
    node.innerHTML='<p>Збережені вимірювання. Neo4j '+e(d.neo4j)+' та PostgreSQL '+e(d.postgres.split(' ')[0])+'. Час у мс, медіана 7 повторів після 2 прогрівів. Глибина задається точно для одного користувача. Смужки показують частку від більшого часу в рядку.</p>'+
     table(['Подій','Запит','Збіги','Neo4j, мс','PostgreSQL, мс',''],d.runs.map((a,i)=>[fmt(a.n),kinds[a.kind],a.count,...[a.neo_ms,a.pg_ms].map(v=>v.toFixed(3)+bar(100*v/Math.max(a.neo_ms,a.pg_ms))),'<button data-q="'+i+'">Запити й повтори</button>']))+
@@ -45,7 +49,12 @@ async function results(){
     $('#queries').innerHTML='<h3>'+fmt(a.n)+'　'+kinds[a.kind]+'</h3><pre>'+e(a.cypher)+'\n'+a.neo.join(', ')+' мс</pre><pre>'+e(a.sql)+'\n'+a.pg.join(', ')+' мс</pre>'
     $('#queries').scrollIntoView()
    })
-  }catch(err){node.textContent='Для цього режиму ще немає збережених вимірювань.'}
+  }catch(err){
+   if(!node.isConnected||request!==version)return
+   node.textContent='Не вдалося відкрити '+run+'.json. '+err.message+' '
+   const retry=document.createElement('button')
+   retry.textContent='Повторити';retry.onclick=show;node.append(retry)
+  }
  }
  $('#dataset').onchange=show;show()
 }
