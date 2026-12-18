@@ -1,0 +1,331 @@
+{
+  "seed": 42,
+  "neo4j": "5.26.35",
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "runs": [
+    {
+      "n": 10000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        11.591,
+        9.057,
+        8.362,
+        7.415,
+        8.21,
+        11.96,
+        6.863
+      ],
+      "pg": [
+        1.227,
+        0.842,
+        1.033,
+        1.212,
+        1.015,
+        0.705,
+        0.955
+      ],
+      "count": 195,
+      "neo_ms": 8.362,
+      "pg_ms": 1.015
+    },
+    {
+      "n": 10000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        69.089,
+        107.222,
+        52.265,
+        72.396,
+        58.031,
+        49.168,
+        54.603
+      ],
+      "pg": [
+        0.883,
+        0.624,
+        1.027,
+        1.079,
+        0.847,
+        0.488,
+        0.717
+      ],
+      "count": 3,
+      "neo_ms": 58.031,
+      "pg_ms": 0.847
+    },
+    {
+      "n": 10000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] WITH * SKIP 0 MATCH (c)-[r3:E]->(d) WHERE r3.usr=r1.usr AND r3.ok AND r2.ts < r3.ts <= r2.ts+600 AND NOT d IN [a,b,c] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        55.526,
+        47.667,
+        56.765,
+        56.337,
+        48.904,
+        46.704,
+        54.595
+      ],
+      "pg": [
+        1.007,
+        0.717,
+        1.22,
+        1.293,
+        0.742,
+        0.515,
+        0.633
+      ],
+      "count": 2,
+      "neo_ms": 54.595,
+      "pg_ms": 0.742
+    },
+    {
+      "n": 10000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] WITH * SKIP 0 MATCH (c)-[r3:E]->(d) WHERE r3.usr=r1.usr AND r3.ok AND r2.ts < r3.ts <= r2.ts+600 AND NOT d IN [a,b,c] WITH * SKIP 0 MATCH (d)-[r4:E]->(e) WHERE r4.usr=r1.usr AND r4.ok AND r3.ts < r4.ts <= r3.ts+600 AND NOT e IN [a,b,c,d] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        57.469,
+        53.42,
+        71.84,
+        55.421,
+        51.597,
+        55.422,
+        54.296
+      ],
+      "pg": [
+        1.151,
+        0.82,
+        1.297,
+        1.471,
+        0.629,
+        0.458,
+        0.692
+      ],
+      "count": 1,
+      "neo_ms": 55.421,
+      "pg_ms": 0.82
+    },
+    {
+      "n": 50000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        11.742,
+        11.578,
+        11.388,
+        11.187,
+        11.328,
+        11.257,
+        12.042
+      ],
+      "pg": [
+        2.485,
+        2.747,
+        2.688,
+        2.689,
+        2.454,
+        2.21,
+        2.56
+      ],
+      "count": 1003,
+      "neo_ms": 11.388,
+      "pg_ms": 2.56
+    },
+    {
+      "n": 50000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        1004.501,
+        1036.818,
+        1126.59,
+        1055.854,
+        114.142,
+        18.446,
+        16.421
+      ],
+      "pg": [
+        0.755,
+        0.473,
+        0.781,
+        0.512,
+        1.208,
+        0.633,
+        0.937
+      ],
+      "count": 3,
+      "neo_ms": 1004.501,
+      "pg_ms": 0.755
+    },
+    {
+      "n": 50000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] WITH * SKIP 0 MATCH (c)-[r3:E]->(d) WHERE r3.usr=r1.usr AND r3.ok AND r2.ts < r3.ts <= r2.ts+600 AND NOT d IN [a,b,c] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        8.188,
+        7.667,
+        21.102,
+        6.853,
+        7.551,
+        6.936,
+        7.605
+      ],
+      "pg": [
+        0.761,
+        0.525,
+        0.747,
+        0.578,
+        0.686,
+        0.523,
+        0.762
+      ],
+      "count": 2,
+      "neo_ms": 7.605,
+      "pg_ms": 0.686
+    },
+    {
+      "n": 50000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] WITH * SKIP 0 MATCH (c)-[r3:E]->(d) WHERE r3.usr=r1.usr AND r3.ok AND r2.ts < r3.ts <= r2.ts+600 AND NOT d IN [a,b,c] WITH * SKIP 0 MATCH (d)-[r4:E]->(e) WHERE r4.usr=r1.usr AND r4.ok AND r3.ts < r4.ts <= r3.ts+600 AND NOT e IN [a,b,c,d] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        134.459,
+        13.12,
+        7.546,
+        10.531,
+        7.583,
+        6.829,
+        6.555
+      ],
+      "pg": [
+        21.888,
+        1.063,
+        1.27,
+        0.882,
+        0.85,
+        0.516,
+        0.575
+      ],
+      "count": 1,
+      "neo_ms": 7.583,
+      "pg_ms": 0.882
+    },
+    {
+      "n": 100000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        18.397,
+        18.139,
+        18.083,
+        18.763,
+        18.238,
+        19.386,
+        19.478
+      ],
+      "pg": [
+        4.411,
+        3.81,
+        4.409,
+        4.069,
+        4.301,
+        4.024,
+        4.616
+      ],
+      "count": 1972,
+      "neo_ms": 18.397,
+      "pg_ms": 4.301
+    },
+    {
+      "n": 100000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        14.229,
+        14.758,
+        16.136,
+        18.33,
+        15.809,
+        15.637,
+        15.598
+      ],
+      "pg": [
+        0.914,
+        0.622,
+        0.849,
+        0.577,
+        0.88,
+        0.674,
+        0.859
+      ],
+      "count": 3,
+      "neo_ms": 15.637,
+      "pg_ms": 0.849
+    },
+    {
+      "n": 100000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] WITH * SKIP 0 MATCH (c)-[r3:E]->(d) WHERE r3.usr=r1.usr AND r3.ok AND r2.ts < r3.ts <= r2.ts+600 AND NOT d IN [a,b,c] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        21.472,
+        15.542,
+        13.136,
+        12.402,
+        12.382,
+        12.99,
+        12.965
+      ],
+      "pg": [
+        0.865,
+        0.556,
+        0.943,
+        0.534,
+        0.938,
+        0.584,
+        0.934
+      ],
+      "count": 2,
+      "neo_ms": 12.99,
+      "pg_ms": 0.865
+    },
+    {
+      "n": 100000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[r1:E]->(b:H) USING INDEX r1:E(usr) WHERE r1.usr=0 AND r1.ok WITH * SKIP 0 MATCH (b)-[r2:E]->(c) WHERE r2.usr=r1.usr AND r2.ok AND r1.ts < r2.ts <= r1.ts+600 AND NOT c IN [a,b] WITH * SKIP 0 MATCH (c)-[r3:E]->(d) WHERE r3.usr=r1.usr AND r3.ok AND r2.ts < r3.ts <= r2.ts+600 AND NOT d IN [a,b,c] WITH * SKIP 0 MATCH (d)-[r4:E]->(e) WHERE r4.usr=r1.usr AND r4.ok AND r3.ts < r4.ts <= r3.ts+600 AND NOT e IN [a,b,c,d] RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        13.519,
+        11.74,
+        12.085,
+        12.83,
+        12.409,
+        16.721,
+        16.717
+      ],
+      "pg": [
+        0.888,
+        0.623,
+        0.866,
+        0.527,
+        0.855,
+        0.62,
+        1.021
+      ],
+      "count": 1,
+      "neo_ms": 12.83,
+      "pg_ms": 0.855
+    }
+  ]
+}

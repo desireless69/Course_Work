@@ -1,0 +1,280 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graph SOC · Розслідування</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1530px;background:#09121d;color:#edf5ff;font:14px/1.5 system-ui;padding:18px 3%;--line:#28394c;--mint:#54e3c1;color-scheme:dark}
+header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding-bottom:16px;border-bottom:1px solid var(--line)}strong{font-size:21px;letter-spacing:-.6px}em,a,.mint{color:var(--mint);font-style:normal}small,p,label{color:#a8bbce}small{font-size:12px}button,select,input,textarea,a{font:inherit;color:inherit;background:#172637;border:1px solid #30455c;border-radius:7px;padding:8px 12px;max-width:100%;text-decoration:none}button,a,select,input[type=range]{cursor:pointer}button:hover,a:hover,.sel{border-color:var(--mint);color:var(--mint)}nav{margin:16px 0;gap:4px}nav button{background:none;border-color:transparent;color:#acc1d6}.on,.primary{background:var(--mint);color:#06231f;font-weight:650}.primary:hover,.on:hover{color:#06231f;background:#87f3d9}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:14px}.box,.metric{background:#101d2c;border:1px solid var(--line);padding:18px;border-radius:13px;min-width:0}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}.metric b{display:block;font:600 26px/1.45 ui-monospace,monospace}.hot{color:#ff997c}h2,h3{margin:0 0 10px;letter-spacing:-.4px}h2{font-size:19px}h3{font-size:16px;margin-top:14px}.push{margin-left:auto}.item{display:block;text-align:left;width:100%;margin:6px 0;padding:12px}.item small{display:block;margin-top:4px}.scroll{max-height:470px;overflow:auto}.wide{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{color:#a2bad1;font-size:12px}tr:hover{background:#192c40}pre{overflow:auto;padding:12px;background:#07101b}input{accent-color:var(--mint)}svg{width:100%;display:block;background:radial-gradient(#203449 1px,transparent 1px) 0 0/17px 17px,#0b1623;border-radius:10px;margin:12px 0}svg g{cursor:pointer}svg g:hover circle{stroke:white}svg text{font:600 15px monospace;fill:white;text-anchor:middle}.bar{display:block;background:var(--mint);height:6px;border-radius:8px;margin-top:4px}.bars{height:85px;display:flex;align-items:end;gap:4px}.bars button{padding:0;flex:1;background:#438aa4;border:0;border-radius:3px}.bars button:hover{background:var(--mint)}summary{cursor:pointer;color:var(--mint)}.box+.box{margin-top:14px}.grid>.box{margin:0}textarea{width:100%}button:disabled{opacity:.5}#status{font-size:12px} @media(max-width:850px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.box{padding:12px}}@media print{header,nav,button,.row input{display:none}body,.box,.metric,small,p{background:white;color:black}.scroll{max-height:none}}
+.heat td,.heat th{padding:2px;text-align:center}.heat button{min-width:31px;width:100%;padding:4px;border:none}.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.compare{grid-template-columns:1fr}}
+dialog{background:#101d2c;color:inherit;border:1px solid #405671;border-radius:16px;width:min(94vw,430px);padding:22px}dialog::backdrop{background:#020910ca}dialog svg{display:block;width:228px;max-width:100%;margin:16px auto;background:white}dialog code{display:block;overflow-wrap:anywhere;margin-bottom:14px}
+.phone button[onclick="pdf(this)"]{display:none}
+@media(max-width:650px){nav{flex-wrap:nowrap;overflow-x:auto;padding:10px 0}nav button{flex:none}.grid,.compare{grid-template-columns:minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.box,.metric{padding:10px;overflow-wrap:anywhere}.metric b{font-size:21px}input,textarea,select{font-size:16px}button{min-height:42px}.row>*{min-width:0}header #status{width:100%;order:4}}
+</style>
+<header><strong><em>◈</em> Graph SOC</strong><small> / Neo4j</small><span id="status" class="push"></span><button onclick="load()">↻ Оновити</button><a href="/classic">Cypher та GDS ↗</a></header>
+<nav></nav><main></main>
+<script>
+const $=s=>document.querySelector(s), main=$('main'), e=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const fmt=x=>x.toLocaleString('uk-UA'), clock=t=>new Date(t*1000).toISOString().slice(11,19)
+const labels=['Огляд','Розслідування','Журнал','Правила й MITRE','Експеримент','Зовнішні IP','Вузли','Реагування','Моніторинг','Мережа','Теплова карта','Групи й ризик','Якість','СУБД','Симуляція']
+let data,events,alerts,rules,tab=0,chosen=0,step=0,timer,host,ranking,version=0
+let limits={bf:10,spray:8,fanout:8,lm4:4,exfil:3,beacon:10}
+const names={bf:'Невдалі входи',spray:'Різні користувачі',fanout:'Різні хости',lm4:'Кроки в ланцюгу',exfil:'Поріг z',beacon:'Кількість з’єднань'}
+const ranges={bf:[2,40],spray:[2,25],fanout:[3,20],lm4:[2,5],exfil:[1,10],beacon:[3,50]}
+function group(list,key){
+ const m=new Map()
+ for(const x of list){let k=key(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}
+ return m
+}
+const unique=a=>[...new Set(a)], total=a=>a.reduce((s,x)=>s+x,0)
+function windowEvents(){return events}
+function detect(l,events=windowEvents()){
+ const out=[]
+ function add(id,rows,reason){
+  let rule=rules.find(r=>r.id===id), hosts=unique(rows.flatMap(x=>[x.s,x.d]).filter(x=>Object.hasOwn(data.roles,x)))
+  let score=Math.min(100,rule.sev+(hosts.some(h=>data.roles[h]==='dc')?15:hosts.some(h=>data.roles[h]==='server')?5:0))
+  out.push({id,rows,reason,hosts,score,title:id==='lm4'?'Горизонтальне переміщення':rule.title})
+ }
+ const failed=events.filter(x=>x.k==='Відмова'),ok=events.filter(x=>x.k==='Вхід'),flow=events.filter(x=>x.k==='Потік')
+ // Keep the densest sliding window for each key.
+ function peak(list,key,seconds,field,id){
+  for(const a of group(list,key).values()){
+   if(a.length<l[id])continue
+   let best=[],n=0,left=0
+   for(let i=0;i<a.length;i++){
+    while(a[i].t-a[left].t>seconds)left++
+    let part=a.slice(left,i+1), count=field?new Set(part.map(x=>x[field])).size:part.length
+    if(count>n){n=count;best=part}
+   }
+   if(n<l[id])continue
+   let msg=names[id]+' • '+n+' за '+(best.at(-1).t-best[0].t)+' с'
+   if(id==='bf'){
+    let last=best.at(-1),hit=ok.find(x=>x.d===last.d&&x.u===last.u&&x.t>last.t&&x.t<=last.t+300)
+    if(hit){best.push(hit);msg+=' → успішний вхід'}
+   }
+   add(id,best,msg)
+  }
+ }
+ peak(failed,x=>JSON.stringify([x.u,x.d]),300,null,'bf')
+ peak(failed,x=>JSON.stringify([x.s,x.d]),600,'u','spray')
+ peak(ok,x=>JSON.stringify([x.u,x.s]),600,'d','fanout')
+ const byUser=group(ok,x=>x.u)
+ for(const a of byUser.values()){
+  const next=group(a,x=>x.s)
+  function walk(path,seen){
+   const last=path.at(-1)
+   if(path.length===l.lm4){
+    const context=events.filter(x=>x.k==='Процес'&&x.u===last.u&&path.some(y=>y.d===x.s&&x.t>=y.t&&x.t<=y.t+900))
+    add('lm4',[...path,...context].sort((x,y)=>x.t-y.t),last.u+' · '+[path[0].s,...path.map(x=>x.d)].join(' → '))
+    return
+   }
+   for(const b of next.get(last.d)||[]){
+    if(b.t>last.t+600)break
+    if(b.t>last.t&&!seen.includes(b.d))walk([...path,b],[...seen,b.d])
+   }
+  }
+  for(const x of a)walk([x],[x.s,x.d])
+ }
+ const volumes=[...group(flow,x=>x.s).values()].map(a=>total(a.map(x=>x.bytes)))
+ const mu=total(volumes)/volumes.length,sd=Math.sqrt(total(volumes.map(v=>(v-mu)**2))/(volumes.length-1))
+ const byHost=group(flow,x=>x.s)
+ for(const a of group(flow,x=>JSON.stringify([x.s,x.d])).values()){
+  let mb=total(a.map(x=>x.bytes)),z=(mb-mu)/sd
+  if(sd>0&&z>l.exfil)add('exfil',a,fmt(Math.round(mb/1e6))+' МБ · z = '+z.toFixed(2))
+  if(a.length<l.beacon)continue
+  let gaps=a.slice(1).map((x,i)=>x.t-a[i].t),avg=total(gaps)/gaps.length,cv=Math.sqrt(total(gaps.map(g=>(g-avg)**2))/gaps.length)/avg
+  if(cv<.1)add('beacon',a,'Інтервал '+avg.toFixed(1)+' с · CV '+cv.toFixed(3))
+ }
+ for(const p of events.filter(x=>x.k==='Процес'&&data.tools.includes(x.d))){
+  for(const login of byUser.get(p.u)||[]){
+   if(login.d!==p.s||p.t<login.t||p.t-login.t>900)continue
+   add('tools',[login,p],p.u+' · '+p.d+' через '+(p.t-login.t)+' с')
+   const large=(byHost.get(p.s)||[]).filter(f=>f.t>=p.t&&f.t-p.t<=14400&&f.bytes>=5e8)
+   for(const [ip,a] of group(large,x=>x.d))add('correlation',[login,p,...a],p.u+' · '+p.d+' → '+ip+' · '+fmt(total(a.map(x=>x.bytes))/1e6)+' МБ')
+  }
+ }
+ return out.sort((a,b)=>b.score-a.score||a.rows[0].t-b.rows[0].t)
+}
+async function api(path){
+ const res=await fetch('api/'+path,{cache:'no-store'}),v=await res.json()
+ if(!res.ok||v.error)throw Error(v.error||res.status)
+ return v
+}
+async function load(){
+ const v=++version
+ clearInterval(timer);$('nav').innerHTML='';main.innerHTML='';$('#status').textContent='Читаю Neo4j…'
+ try{
+  const [d,r]=await Promise.all([api('snapshot'),api('rules')])
+  if(v!==version)return
+  data=d;rules=r;ranking=null
+  events=[...d.auth.map(([t,s,d,u,ok,info])=>({t,s,d,u,k:ok?'Вхід':'Відмова',info})),
+   ...d.flows.map(([t,s,d,bytes])=>({t,s,d,bytes,k:'Потік',info:fmt(bytes)+' Б'})),
+   ...d.procs.map(([t,s,u,d])=>({t,s,d,u,k:'Процес'}))].sort((a,b)=>a.t-b.t)
+  alerts=detect(limits);chosen=0;host=alerts[0]?.hosts[0]||Object.keys(d.roles)[0]
+  $('#status').textContent='● Знімок '+new Date().toLocaleTimeString('uk-UA')+' · '+fmt(d.ms)+' мс'
+  go(0)
+ }catch(err){$('#status').textContent='Немає даних';main.innerHTML='<p class="hot">'+e(err.message)+'</p>'}
+}
+function go(i){
+ clearInterval(timer);tab=i
+ $('nav').innerHTML=labels.map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="go('+j+')">'+s+'</button>').join('')
+ ;[overview,investigate,journal,coverage,experiment,ips,nodes,response,live,network,heat,cases,quality,results,simulation][i]()
+}
+const box=(title,content)=>'<section class="box"><h2>'+title+'</h2>'+content+'</section>'
+const grid=(a,b)=>'<div class="grid">'+a+b+'</div>'
+const metrics=a=>'<div class="metrics">'+a.map(([k,v])=>'<div class="metric"><small>'+k+'</small><b>'+fmt(v)+'</b></div>').join('')+'</div>'
+const table=(cols,rows)=>'<div class="wide"><table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const bar=p=>'<span class="bar" style="width:'+p+'%"></span>'
+function cards(items){
+ return '<div class="scroll">'+(items.map(a=>'<button class="item '+(alerts[chosen]===a?'sel':'')+'" onclick="openCase('+alerts.indexOf(a)+')"><b class="hot">'+a.score+'　</b>'+e(a.title)+'<small>'+clock(a.rows[0].t)+' · '+e(a.reason)+'</small></button>').join('')||'<p>За цих порогів збігів немає.</p>')+'</div>'
+}
+function openCase(i){chosen=i;go(1)}
+function graph(rows){
+ const ids=unique(rows.flatMap(x=>[x.s,x.d])),links=group(rows,x=>JSON.stringify([x.s,x.d]))
+ if(!ids.length)return '<p>Зв’язків немає</p>'
+ const h=ids.length<=5?240:390,rad=ids.length>10?16:23
+ const points=ids.map((id,i)=>{
+  let a=i*2*Math.PI/ids.length+Math.PI
+  return ids.length<=5?[85+530*i/Math.max(1,ids.length-1),120+(i%2?35:-35)]:[350+255*Math.cos(a),190+145*Math.sin(a)]
+ })
+ let html='<svg viewBox="0 0 700 '+h+'"><defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#65dcca"/></marker></defs>'
+ for(const a of links.values()){
+  let {s,d}=a[0],[x,y]=points[ids.indexOf(s)],[u,v]=points[ids.indexOf(d)],f=(rad+5)/(Math.hypot(u-x,v-y)||1)
+  html+='<line x1="'+x+'" y1="'+y+'" x2="'+(u+(x-u)*f)+'" y2="'+(v+(y-v)*f)+'" stroke="#65dcca" stroke-width="2" marker-end="url(#arr)"><title>'+a.length+' подій</title></line>'
+ }
+ ids.forEach((id,i)=>{
+  let [x,y]=points[i],role=data.roles[id],color=role==='dc'?'#ff9576':role?'#58dabc':rows.some(r=>r.d===id&&r.k==='Процес')?'#ffcd70':'#ba9cff'
+  html+='<g transform="translate('+x+' '+y+')" '+(role?'onclick="selectHost('+Object.keys(data.roles).indexOf(id)+')"':'')+'><circle r="'+rad+'" fill="#13293b" stroke="'+color+'" stroke-width="3"/><text y="5">'+(role==='dc'?'DC':role?'H':color==='#ffcd70'?'P':'IP')+'</text><text y="'+(rad+19)+'">'+e(id)+'</text></g>'
+ })
+ return html+'</svg><small>H · хост　 DC · контролер домену　 P · процес　 IP · зовнішня адреса</small>'
+}
+function overview(){
+ const hours=Array(24).fill(0)
+ events.forEach(x=>hours[Math.floor(x.t/3600)]++)
+ let a=alerts.find(x=>x.id==='correlation')||alerts[0]
+ main.innerHTML=metrics([['Хости',Object.keys(data.roles).length],['Події',events.length],['Знахідки',alerts.length],['Залучені хости',unique(alerts.flatMap(x=>x.hosts)).length]])+
+ grid(box('Граф інциденту',a?'<b>'+e(a.title)+'</b>'+graph(a.rows)+'<p>'+e(a.reason)+'</p><button class="primary" onclick="openCase('+alerts.indexOf(a)+')">▶ Розібрати події</button>':'Збігів немає')+
+ box('Активність за годинами','<div class="bars">'+hours.map((n,i)=>'<button title="'+i+' год · '+n+'" onclick="filterHour('+i+')" style="height:'+Math.max(3,100*n/(Math.max(...hours)||1))+'%"></button>').join('')+'</div><div class="row"><small>00:00</small><small class="push">23:59</small></div>'),
+ box('Черга розслідувань','<p>Бал за правило + 15 за DC або 5 за сервер, до 100. Знахідки можуть перетинатися.</p>'+cards(alerts)))
+}
+function investigate(){
+ let a=alerts[chosen]
+ if(!a){main.innerHTML=box('Розслідування','Збігів немає');return}
+ step=a.rows.length
+ main.innerHTML=grid(box(e(a.title),'<p>'+e(a.reason)+'</p><div id="scene"></div><div class="row"><button onclick="move(step-1)">←</button><button class="primary" id="play">▶ Відтворити</button><button onclick="move(step+1)">→</button><input aria-label="Етап" id="seek" type="range" min="1" max="'+step+'" oninput="move(+this.value)"><span id="pos"></span></div><div id="trail"></div><button onclick="go(7)">Реагування →</button> <button class="primary" onclick="pdf(this)">↓ PDF</button> <button onclick="saveReport()">↓ JSON</button>'),box('Інші збіги',cards(alerts)))
+ $('#play').onclick=()=>{
+  if($('#play').textContent.includes('Пауза'))return move(step)
+  move(1);$('#play').textContent='Ⅱ Пауза'
+  timer=setInterval(()=>move(step+1,true),1100)
+ }
+ move(step)
+}
+function move(n,run=false){
+ let a=alerts[chosen],len=a.rows.length
+ step=Math.min(len,Math.max(1,n))
+ if(!run||step===len){clearInterval(timer);$('#play').textContent='▶ Відтворити'}
+ $('#seek').value=step;$('#pos').textContent=step+' / '+len
+ let rows=a.rows.slice(0,step)
+ $('#scene').innerHTML=graph(rows)
+ $('#trail').innerHTML='<div class="scroll">'+eventTable(rows.reverse())+'</div>'
+}
+const eventTable=rows=>table(['Час','Подія','Хто','Звідки','Ціль / процес','Деталі'],rows.map(x=>[clock(x.t),x.k,e(x.u),e(x.s),e(x.d),e(x.info)]))
+function filterHour(i){go(2);$('#hour').value=i;filter()}
+function journal(){
+ main.innerHTML=box('Журнал подій','<div class="row"><input type="search" id="q" placeholder="Хост, IP, процес, користувач" oninput="filter()"><select id="kind" onchange="filter()"><option value="">Усі події</option>'+['Вхід','Відмова','Процес','Потік'].map(x=>'<option>'+x+'</option>').join('')+'</select><select id="hour" onchange="filter()"><option value="">Уся доба</option>'+Array.from({length:24},(_,i)=>'<option value="'+i+'">'+i+':00</option>').join('')+'</select><button onclick="download(filtered)">↓ JSON</button></div><div id="log"></div>')
+ filter()
+}
+let filtered=[]
+function filter(page=0){
+ let q=$('#q').value.trim().toLowerCase(),k=$('#kind').value,h=$('#hour').value
+ filtered=events.filter(x=>(!k||x.k===k)&&(!h||Math.floor(x.t/3600)===+h)&&[x.s,x.d,x.u,x.info].join(' ').toLowerCase().includes(q))
+ $('#log').innerHTML='<p>'+fmt(filtered.length)+' подій · сторінка '+(page+1)+'　<button '+(!page?'disabled':'')+' onclick="filter('+(page-1)+')">←</button> <button '+((page+1)*50>=filtered.length?'disabled':'')+' onclick="filter('+(page+1)+')">→</button></p>'+eventTable(filtered.slice(page*50,page*50+50))
+}
+function coverage(){
+ const items=rules.filter(r=>!['lm3','exposure'].includes(r.id))
+ main.innerHTML=box('Правила й MITRE ATT&CK','<p>Відповідність техніці орієнтовна. Масові входи, обсяг і періодичність трафіку самі по собі не встановлюють спосіб атаки.</p>'+
+ table(['Техніка','Правило','Поріг','Збіги',''],items.map(r=>[e(r.mitre),r.id==='lm4'?'Горизонтальне переміщення':e(r.title),limits[r.id]??'фіксований',alerts.filter(a=>a.id===r.id).length,'<button onclick="ruleView(\''+r.id+'\')">Деталі</button>']))+'<div id="detail"></div>')+
+ box('Запити знімка','<p>Знімок читається з Neo4j. Браузер обчислює збіги та змінює пороги локально. У класичній панелі правила виконуються безпосередньо в Cypher.</p>'+data.queries.map(q=>'<pre>'+e(q)+'</pre>').join(''))
+ ruleView('correlation')
+}
+function ruleView(id){
+ const r=rules.find(x=>x.id===id)
+ $('#detail').innerHTML='<h3>'+e(r.tactic)+'</h3><p>'+e(({bf:'Найбільша серія відмов для користувача й цілі за 300 с. Додатково перевіряється успіх за наступні 300 с.',spray:'Максимум різних користувачів для пари хостів за 600 с серед відмов.',fanout:'Максимум різних цілей для користувача й джерела за 600 с серед успішних входів.',lm4:'Простий шлях одного користувача зі зростанням часу, до 600 с між сусідніми входами. Процеси за наступні 900 с на кожній цілі дають контекст.',exfil:'Обсяг для пари хост–адреса порівнюється із середнім і вибірковим стандартним відхиленням сум за активними хостами.',beacon:'Для пари хост–адреса коефіцієнт варіації інтервалів нижче 0,1.'})[id]||r.desc)+'</p>'+cards(alerts.filter(a=>a.id===id))+'<details><summary>Базовий запит класичної панелі</summary><pre>'+e(r.q)+'</pre></details>'
+}
+let trial
+function experiment(){
+ trial={...limits}
+ main.innerHTML=grid(box('Чутливість правил','<p>Змініть пороги. Порівняння використовує той самий знімок Neo4j.</p>'+Object.entries(names).map(([id,name])=>'<div class="row"><label for="'+id+'">'+name+'</label><input class="push" id="'+id+'" type="range" min="'+ranges[id][0]+'" max="'+ranges[id][1]+'" value="'+trial[id]+'" oninput="compare()"><b id="n'+id+'"></b></div>').join('<br>')+'<p>Ланцюги мають рівно задану довжину. Один довгий шлях може утворити кілька коротших. Кількість збігів не вимірює точність без незалежної розмітки.</p><button class="primary" onclick="applyLimits()">Застосувати</button> <button onclick="experiment()">Скасувати</button>'),box('Порівняння','<div id="diff"></div><button onclick="download(comparison)">↓ Результати JSON</button>'))
+ compare()
+}
+let comparison
+function compare(){
+ for(let id in trial){trial[id]=+$('#'+id).value;$('#n'+id).textContent=trial[id]}
+ let start=performance.now(),after=detect(trial)
+ const counts=Object.keys(trial).map(id=>[names[id],alerts.filter(a=>a.id===id).length,after.filter(a=>a.id===id).length])
+ comparison={before:{...limits},after:{...trial},counts,events:events.length}
+ $('#diff').innerHTML=table(['Правило','Було','Стало','Δ'],counts.map(([name,a,b])=>[name,a,b,b-a]))+'<p>Перерахунок у браузері за '+(performance.now()-start).toFixed(1)+' мс</p>'
+}
+function applyLimits(){limits={...trial};alerts=detect(limits);chosen=0;go(0)}
+function ips(){
+ let list=[...group(events.filter(x=>x.k==='Потік'),x=>x.d)].map(([ip,a])=>({ip,a,mb:total(a.map(x=>x.bytes))/1e6})).sort((a,b)=>b.mb-a.mb)
+ main.innerHTML=grid(box('Зовнішні адреси','<div class="scroll">'+table(['Адреса','МБ','Потоки','Хости'],list.map(({ip,a,mb},i)=>['<button data-ip="'+i+'">'+e(ip)+'</button>',fmt(Math.round(mb))+bar(100*mb/list[0].mb),a.length,unique(a.map(x=>x.s)).length]))+'</div>'),box('Основні джерела','<div id="ipinfo"></div>'))
+ function show(i){
+  const {ip,a}=list[i],top=[...group(a,x=>x.s).values()].sort((a,b)=>total(b.map(x=>x.bytes))-total(a.map(x=>x.bytes))).slice(0,5)
+  $('#ipinfo').innerHTML='<b>'+e(ip)+'</b>'+graph(top.flat())+table(['Хост','МБ'],top.map(b=>[e(b[0].s),fmt(total(b.map(x=>x.bytes))/1e6)]))+cards(alerts.filter(a=>a.rows.some(x=>x.d===ip)))
+ }
+ document.querySelectorAll('[data-ip]').forEach(b=>b.onclick=()=>show(+b.dataset.ip))
+ if(list.length)show(0)
+}
+function selectHost(i){host=Object.keys(data.roles)[i];go(6)}
+function paths(src,blocked){
+ const seen=new Map(),queue=[]
+ if(src!==blocked){seen.set(src,[src]);queue.push(src)}
+ const adj=group(events.filter(x=>x.k==='Вхід'),x=>x.s)
+ for(const s of queue)for(const {d} of adj.get(s)||[]){
+  if(d!==blocked&&!seen.has(d)){queue.push(d);seen.set(d,[...seen.get(s),d])}
+ }
+ return seen
+}
+async function nodes(){
+ const hosts=Object.keys(data.roles),opts=hosts.map((h,i)=>'<option value="'+i+'">'+e(h)+'</option>').join('')
+ main.innerHTML=grid(box('Модель ізоляції','<div class="row">Джерело <select id="src">'+opts+'</select> Ізолювати <select id="block"><option value="">Нікого</option>'+opts+'</select></div><div id="impact"></div><p>Пошук у ширину за успішними входами без урахування часу й користувача. Модель показує зв’язність. Ізоляція діє лише у цій моделі.</p><div id="related"></div>'),box('Центральність вузлів','<p>Брандес · орієнтований граф CONNECTS · без ваг</p><div id="rank" class="scroll">Обчислення…</div>'))
+ $('#src').value=hosts.indexOf(host)
+ function update(){
+  host=hosts[+$('#src').value]
+  const dc=hosts.find(h=>data.roles[h]==='dc'),blocked=hosts[$('#block').value],before=paths(host),after=paths(host,blocked),p=after.get(dc)
+  $('#impact').innerHTML=beforeAfter(before,after,dc,blocked)
+  $('#related').innerHTML='<h3>Знахідки для '+e(host)+'</h3>'+cards(alerts.filter(a=>a.hosts.includes(host)))
+ }
+ $('#src').onchange=$('#block').onchange=update;update()
+ const rank=$('#rank')
+ try{
+  ranking=ranking||await api('centrality')
+  rank.innerHTML=table(['Хост','Посередництво','Вихідні'],ranking.map(([h,c,n])=>['<button onclick="selectHost('+hosts.indexOf(h)+')">'+e(h)+'</button>',c+bar(100*c/(ranking[0][1]||1)),n]))
+ }catch(err){rank.textContent=err.message}
+}
+const tasks=['Зберегти докази','Звірити час і хости','Перевірити активність у власника','Оцінити потребу в ізоляції','Задокументувати висновок']
+function caseKey(a){return 'soc:'+JSON.stringify([a.id,a.rows[0],a.reason,a.rows.at(-1)])}
+function response(){
+ const a=alerts[chosen]
+ if(!a){main.innerHTML='Немає знахідок';return}
+ const key=caseKey(a),state=JSON.parse(localStorage.getItem(key)||'{"done":[],"note":""}')
+ main.innerHTML=grid(box('Картка реагування','<h3>'+e(a.title)+'</h3><p>'+e(a.reason)+'</p><div id="progress"></div>'+tasks.map((t,i)=>'<p><label><input type="checkbox" '+(state.done.includes(i)?'checked':'')+'> '+t+'</label></p>').join('')+'<textarea rows="4" placeholder="Висновок аналітика">'+e(state.note)+'</textarea><p>Записи зберігаються в цьому браузері. Позначки не змінюють мережу.</p><button class="primary" onclick="pdf(this)">↓ PDF</button> <button onclick="saveReport()">↓ Звіт JSON</button> <button onclick="openCase(chosen)">До доказів</button> <button id="reset">Скинути</button>'),box('Знахідки',cards(alerts)))
+ function save(){
+  state.done=[...document.querySelectorAll('input[type=checkbox]')].flatMap((x,i)=>x.checked?[i]:[])
+  state.note=$('textarea').value
+  $('#progress').innerHTML='Виконано '+state.done.length+' / '+tasks.length+bar(state.done.length*100/tasks.length)
+  localStorage.setItem(key,JSON.stringify(state))
+ }
+ main.oninput=()=>{if(tab===7)save()}
+ $('#reset').onclick=()=>{localStorage.removeItem(key);response()}
+ save()
+}
+function download(obj){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}))
+ link.download='soc-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+function saveReport(){
+ let a=alerts[chosen]
+ download({exported:new Date(),limits,incident:a,tasks,state:JSON.parse(localStorage.getItem(caseKey(a))||'null')})
+}
+</script><script src="lab.js"></script><script src="results.js"></script><script src="demo.js"></script><script src="phone.js"></script><script>load()</script></html>

@@ -1,0 +1,439 @@
+{
+  "seed": 42,
+  "neo4j": "5.26.35",
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "runs": [
+    {
+      "n": 10000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        12.717,
+        10.596,
+        8.371,
+        9.366,
+        7.95,
+        7.706,
+        7.189
+      ],
+      "pg": [
+        1.068,
+        0.774,
+        1.097,
+        1.324,
+        1.06,
+        0.805,
+        1.023
+      ],
+      "count": 195,
+      "neo_ms": 8.371,
+      "pg_ms": 1.06
+    },
+    {
+      "n": 10000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        18.379,
+        20.945,
+        45.078,
+        13.457,
+        11.232,
+        8.756,
+        8.44
+      ],
+      "pg": [
+        1.113,
+        0.715,
+        0.969,
+        1.082,
+        0.833,
+        0.507,
+        0.672
+      ],
+      "count": 3,
+      "neo_ms": 13.457,
+      "pg_ms": 0.833
+    },
+    {
+      "n": 10000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        7.105,
+        7.512,
+        7.568,
+        5.944,
+        17.504,
+        10.706,
+        5.566
+      ],
+      "pg": [
+        1.05,
+        0.831,
+        1.005,
+        1.17,
+        0.65,
+        0.457,
+        0.569
+      ],
+      "count": 2,
+      "neo_ms": 7.512,
+      "pg_ms": 0.831
+    },
+    {
+      "n": 10000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 UNWIND [x IN edges WHERE x.src=r3.dst AND r3.t < x.t <= r3.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst,r3.dst]] AS r4 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        7.06,
+        6.389,
+        6.23,
+        32.884,
+        6.23,
+        6.348,
+        5.89
+      ],
+      "pg": [
+        1.165,
+        0.934,
+        2.911,
+        1.457,
+        0.814,
+        0.53,
+        0.779
+      ],
+      "count": 1,
+      "neo_ms": 6.348,
+      "pg_ms": 0.934
+    },
+    {
+      "n": 50000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        12.392,
+        11.744,
+        12.158,
+        11.891,
+        12.235,
+        11.785,
+        11.577
+      ],
+      "pg": [
+        2.832,
+        2.309,
+        2.713,
+        2.324,
+        2.531,
+        2.314,
+        2.599
+      ],
+      "count": 1003,
+      "neo_ms": 11.891,
+      "pg_ms": 2.531
+    },
+    {
+      "n": 50000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        11.672,
+        11.831,
+        12.672,
+        11.861,
+        12.168,
+        11.793,
+        11.102
+      ],
+      "pg": [
+        0.727,
+        0.51,
+        0.744,
+        0.506,
+        0.796,
+        0.525,
+        0.72
+      ],
+      "count": 3,
+      "neo_ms": 11.831,
+      "pg_ms": 0.72
+    },
+    {
+      "n": 50000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        13.836,
+        15.02,
+        11.811,
+        10.725,
+        11.412,
+        11.604,
+        10.498
+      ],
+      "pg": [
+        0.765,
+        0.513,
+        0.722,
+        0.429,
+        0.797,
+        0.512,
+        0.989
+      ],
+      "count": 2,
+      "neo_ms": 11.604,
+      "pg_ms": 0.722
+    },
+    {
+      "n": 50000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 UNWIND [x IN edges WHERE x.src=r3.dst AND r3.t < x.t <= r3.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst,r3.dst]] AS r4 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        11.193,
+        12.149,
+        11.509,
+        12.592,
+        18.0,
+        13.865,
+        13.768
+      ],
+      "pg": [
+        0.819,
+        0.541,
+        0.758,
+        0.491,
+        0.898,
+        0.485,
+        0.735
+      ],
+      "count": 1,
+      "neo_ms": 12.592,
+      "pg_ms": 0.735
+    },
+    {
+      "n": 100000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        20.038,
+        19.98,
+        20.046,
+        23.916,
+        20.407,
+        20.333,
+        28.759
+      ],
+      "pg": [
+        4.596,
+        4.144,
+        4.382,
+        3.987,
+        4.866,
+        4.376,
+        4.506
+      ],
+      "count": 1972,
+      "neo_ms": 20.333,
+      "pg_ms": 4.382
+    },
+    {
+      "n": 100000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        24.305,
+        24.343,
+        23.37,
+        24.612,
+        20.634,
+        22.067,
+        24.539
+      ],
+      "pg": [
+        0.911,
+        0.608,
+        0.859,
+        0.564,
+        1.002,
+        0.592,
+        0.952
+      ],
+      "count": 3,
+      "neo_ms": 24.305,
+      "pg_ms": 0.859
+    },
+    {
+      "n": 100000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        19.505,
+        20.69,
+        21.965,
+        19.389,
+        20.633,
+        27.791,
+        35.461
+      ],
+      "pg": [
+        0.933,
+        0.66,
+        0.952,
+        0.601,
+        0.93,
+        0.6,
+        1.881
+      ],
+      "count": 2,
+      "neo_ms": 20.69,
+      "pg_ms": 0.93
+    },
+    {
+      "n": 100000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 UNWIND [x IN edges WHERE x.src=r3.dst AND r3.t < x.t <= r3.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst,r3.dst]] AS r4 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        30.587,
+        21.553,
+        21.274,
+        21.091,
+        20.032,
+        20.761,
+        23.974
+      ],
+      "pg": [
+        0.832,
+        0.619,
+        0.865,
+        0.56,
+        0.969,
+        0.587,
+        0.887
+      ],
+      "count": 1,
+      "neo_ms": 21.274,
+      "pg_ms": 0.832
+    },
+    {
+      "n": 1000000,
+      "kind": "fails",
+      "cypher": "MATCH ()-[r:E]->() WHERE NOT r.ok RETURN count(r)",
+      "sql": "SELECT count(*) FROM ev WHERE NOT ok",
+      "neo": [
+        163.318,
+        163.31,
+        158.427,
+        165.349,
+        159.949,
+        157.256,
+        158.82
+      ],
+      "pg": [
+        18.246,
+        17.031,
+        16.663,
+        18.285,
+        18.549,
+        16.478,
+        16.932
+      ],
+      "count": 20268,
+      "neo_ms": 159.949,
+      "pg_ms": 17.031
+    },
+    {
+      "n": 1000000,
+      "kind": "2",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst)",
+      "neo": [
+        183.402,
+        185.349,
+        180.204,
+        179.767,
+        196.94,
+        179.744,
+        179.411
+      ],
+      "pg": [
+        4.19,
+        2.882,
+        3.839,
+        3.589,
+        4.198,
+        3.56,
+        3.98
+      ],
+      "count": 25,
+      "neo_ms": 180.204,
+      "pg_ms": 3.839
+    },
+    {
+      "n": 1000000,
+      "kind": "3",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst)",
+      "neo": [
+        195.346,
+        194.873,
+        193.353,
+        193.206,
+        193.069,
+        192.748,
+        189.16
+      ],
+      "pg": [
+        7.184,
+        6.571,
+        7.285,
+        6.237,
+        7.314,
+        4.697,
+        4.951
+      ],
+      "count": 2,
+      "neo_ms": 193.206,
+      "pg_ms": 6.571
+    },
+    {
+      "n": 1000000,
+      "kind": "4",
+      "cypher": "MATCH (a:H)-[e:E]->(b:H) USING INDEX e:E(usr)\nWHERE e.usr=0 AND e.ok\nWITH collect({src:a.i,dst:b.i,t:e.ts}) AS edges\nUNWIND edges AS r1 UNWIND [x IN edges WHERE x.src=r1.dst AND r1.t < x.t <= r1.t+600 AND NOT x.dst IN [r1.src,r1.dst]] AS r2 UNWIND [x IN edges WHERE x.src=r2.dst AND r2.t < x.t <= r2.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst]] AS r3 UNWIND [x IN edges WHERE x.src=r3.dst AND r3.t < x.t <= r3.t+600 AND NOT x.dst IN [r1.src,r1.dst,r2.dst,r3.dst]] AS r4 RETURN count(*)",
+      "sql": "SELECT count(*) FROM ev r1 JOIN ev r2 ON r1.dst=r2.src JOIN ev r3 ON r2.dst=r3.src JOIN ev r4 ON r3.dst=r4.src WHERE r1.usr=0 AND r1.ok AND r2.usr=0 AND r2.ok AND r2.ts>r1.ts AND r2.ts<=r1.ts+600 AND r2.dst NOT IN (r1.src,r1.dst) AND r3.usr=0 AND r3.ok AND r3.ts>r2.ts AND r3.ts<=r2.ts+600 AND r3.dst NOT IN (r1.src,r1.dst,r2.dst) AND r4.usr=0 AND r4.ok AND r4.ts>r3.ts AND r4.ts<=r3.ts+600 AND r4.dst NOT IN (r1.src,r1.dst,r2.dst,r3.dst)",
+      "neo": [
+        187.792,
+        186.182,
+        184.056,
+        184.231,
+        185.766,
+        182.999,
+        188.003
+      ],
+      "pg": [
+        7.081,
+        4.303,
+        8.258,
+        6.283,
+        4.876,
+        4.298,
+        7.72
+      ],
+      "count": 1,
+      "neo_ms": 185.766,
+      "pg_ms": 6.283
+    }
+  ]
+}

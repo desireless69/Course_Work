@@ -1,0 +1,110 @@
+#!/bin/zsh
+exec >> "$HOME/Library/Logs/Graph-SOC-launch.log" 2>&1
+date
+cd "${0:A:h:h:h:h}" || exit 1
+pwd
+export PATH="/opt/homebrew/bin:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export NEO4J_URI='bolt://[::1]:7687'
+export PORT=8001
+python3 -u - <<'PY'
+import os, sys, time, subprocess as sp, socket, json
+from pathlib import Path
+from urllib.request import build_opener, ProxyHandler
+
+def fail(message):
+    sys.exit("Graph SOC — " + message)
+
+def wait_for(probe, seconds, error):
+    deadline = time.monotonic() + seconds
+    while not probe():
+        if time.monotonic() >= deadline:
+            fail(error)
+        time.sleep(1)
+
+def docker_ready():
+    try:
+        return sp.run(docker + ["info", "--format", "{{.ServerVersion}}"],
+                      capture_output=True, timeout=5).returncode == 0
+    except sp.TimeoutExpired:
+        return False
+
+def database_ready():
+    from neo4j.exceptions import AuthError, ServiceUnavailable, SessionExpired
+    try:
+        with app.drv.session() as session:
+            row = session.run("MATCH (h:Host) RETURN count(h) AS n").single()
+            if not row["n"]:
+                fail("База без хостів. Перевірте том neo4j_data. Імпорт не виконувався.")
+            print(f"Neo4j готова. Хостів у графі — {row['n']}.")
+            return True
+    except AuthError:
+        fail("Neo4j відхилила вхід. Перевірте NEO4J_USER і NEO4J_PASSWORD.")
+    except (ServiceUnavailable, SessionExpired, OSError):
+        return False
+
+def listening():
+    try:
+        with socket.create_connection(("127.0.0.1",port),timeout=1):
+            return True
+    except OSError:
+        return False
+
+def panel_ready():
+    if process and process.poll() is not None:
+        fail(f"Сервер завершив роботу. Журнал — {log}")
+    try:
+        with http.open(local,timeout=3) as response:
+            if response.read(8192).find(b"<title>Graph SOC") < 0:
+                fail("Порт 8001 зайнятий іншою програмою.")
+        with http.open(local+"api/summary",timeout=8) as response:
+            stats=json.load(response)
+            return dict(stats.get("nodes",[])).get("Host",0)>0 and dict(stats.get("rels",[])).get("REMOTE_AUTH",0)>0
+    except (OSError, ValueError):
+        return False
+
+for f in ["app.py","soc.py","soc.html"]:
+    if not Path(f).is_file():
+        fail("У папці програми немає "+f)
+try:
+    import app
+except ModuleNotFoundError:
+    fail("Не знайдено драйвер Neo4j. Інструкція в README.md.")
+
+docker=["docker","--context","desktop-linux"]
+print("Підготовка Docker Desktop…")
+if not (Path.home()/".docker/run/docker.sock").exists() or not docker_ready():
+    sp.run(["/usr/bin/open","-g","-a","Docker"],check=True)
+    wait_for(docker_ready,150,"Docker Desktop не відповідає.")
+print("Запуск контейнера neo4j_main…")
+if sp.run(docker+["start","neo4j_main"],stdout=sp.DEVNULL).returncode:
+    fail("Не вдалося запустити neo4j_main. Перевірте Docker Desktop.")
+try:
+    wait_for(database_ready,100,"Neo4j не відповідає на порту 7687.")
+finally:
+    app.drv.close()
+
+port=int(os.environ["PORT"])
+local=f"http://127.0.0.1:{port}/"
+http=build_opener(ProxyHandler({}))
+process=None
+log=Path.home()/"Library/Logs/Graph-SOC.log"
+if not listening():
+    print("Запуск вебпанелі…")
+    log.parent.mkdir(parents=True,exist_ok=True)
+    with log.open("a") as out:
+        process=sp.Popen([sys.executable,"-u","app.py"],stdin=sp.DEVNULL,
+                         stdout=out,stderr=out,start_new_session=True)
+else:
+    print("Підключення до запущеної панелі…")
+wait_for(panel_ready,35,"Панель не отримала дані з Neo4j. Перевірте порт 8001 і журнал "+str(log))
+url=f"http://localhost:{port}/"
+print("Готово! "+url)
+sp.run(["/usr/bin/open",url],check=True)
+if process:
+    process.wait()
+PY
+result=$?
+if (( result )); then
+    /usr/bin/open -a TextEdit "$HOME/Library/Logs/Graph-SOC-launch.log"
+fi
+exit $result
